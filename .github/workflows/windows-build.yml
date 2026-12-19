@@ -1,0 +1,57 @@
+name: Windows build
+on:
+  push:
+    branches:
+      - main
+      - fix/resume-ec-codeblocks-2.5.1-fix7
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regression test
+        run: |
+          g++ -std=c++14 -Wall -Wextra -Werror tests/resume_validation_test.cpp -o resume_validation_test
+          ./resume_validation_test
+  build:
+    needs: regression
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build TPFanControl (static Release)
+        shell: pwsh
+        run: |
+          msbuild fancontrol\fancontrol.vcxproj /m /t:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path fancontrol\Release\TPFanControl.exe)) { throw "EXE not generated" }
+      - name: Package UniLauncher artifact
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION.txt -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Invalid VERSION.txt" }
+          $exe = 'fancontrol\Release\TPFanControl.exe'
+          $info = (Get-Item $exe).VersionInfo
+          $actual = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+          if ($version -ne $actual) { throw "Incorrect EXE version: $actual, expected $version" }
+          New-Item -ItemType Directory -Force artifact | Out-Null
+          Copy-Item $exe artifact\TPFanControl.exe
+          Copy-Item fancontrol\pawnio\LpcACPIEC.bin artifact\LpcACPIEC.bin
+          Copy-Item fancontrol\pawnio\COPYING artifact\PawnIO-LICENSE.txt
+          Copy-Item TPFanControl_X395_optional.ini artifact\TPFanControl.ini
+          Copy-Item VERSION.txt, LICENSE, README_UNILAUNCHER_PL.md artifact
+          [IO.File]::WriteAllText((Join-Path $PWD 'artifact\SOURCE_COMMIT.txt'), $env:GITHUB_SHA, [Text.Encoding]::ASCII)
+          if ((Get-ChildItem artifact -Filter *.exe).Count -ne 1) { throw 'Expected exactly one EXE' }
+          $hash = (Get-FileHash artifact\TPFanControl.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $PWD 'artifact\SHA256.txt'), $hash, [Text.Encoding]::ASCII)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TPFanControl-windows
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 30

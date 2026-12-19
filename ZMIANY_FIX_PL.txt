@@ -1,0 +1,22 @@
+TPFanCtrl2 2.5.1-fix.6 — poprawka kompilacji Code::Blocks 20.03
+
+Zmiana względem fix.3:
+- SystemTraySDK.cpp: sygnatura CSystemTray::OnTrayNotification zgodna z deklaracją w SystemTraySDK.h: (WPARAM, LPARAM), a nie (UINT, LONG).
+- Poprawka zastosowana w trzech istniejących kopiach: fancontrol, TPFCIcon, TPFCIcon_noballons.
+- Numer wersji zmieniony na 2.5.1-fix.6 w projekcie, nagłówku programu oraz zasobach Windows.
+- Bez zmian w działaniu programu, obsłudze EC ani krzywej wentylatora w stosunku do fix.3.
+
+UWAGA: Nie przeprowadzono pełnej kompilacji Windows/MinGW; potwierdzono zgodność sygnatur i zawartość archiwum.
+
+fix.6: Naprawa przekazywania wskaznika do watku w Win64.
+- FANCONTROL_Thread pobiera LPVOID zamiast 32-bit ULONG.
+- CreateThread przekazuje wskaznik bez obcinania do 32 bitow.
+- Usunieto konwersje ULONG dla uchwytu menu HINSTANCE w fancontrol.
+- Bez zmian algorytmu wentylatora ani interfejsu.
+- Kompilacja Windows wymaga potwierdzenia lokalnie.
+
+fix.6: Poprawka kompilacji Win64 w MENU::Popup (winstuff.cpp:489).
+- Zamieniono obcinajace wskaznik HMENU rzutowanie na UINT na reinterpret_cast<UINT_PTR>.
+- Pozostawiono oryginalny kod i zachowanie wyswietlania menu.
+- Zachowano wszystkie pozostale pliki i logike fix.5 poza numerem wersji.
+- Testy: statyczna kontrola zmiany i pliku projektu; pelna kompilacja MinGW niedostepna w tym srodowisku.

@@ -1,4 +1,4 @@
-﻿// --------------------------------------------------------------
+// --------------------------------------------------------------
 //
 //  Thinkpad Fan Control
 //
@@ -109,6 +109,10 @@ FANCONTROL::FANCONTROL(HINSTANCE hinstapp)
 	isPowerSuspendState(false),
 	isModernS0State(false),
 	isLidClosed(false),
+	resumeRecovery(false),
+	resumeNotBefore(0),
+	resumeValidSamples(0),
+	resumeInvalidSamples(0),
 	m_fanTimer(NULL),
 	m_titleTimer(NULL),
 	m_iconTimer(NULL),
@@ -454,6 +458,7 @@ DWORD WINAPI FANCONTROL::EventLogCallback(EVT_SUBSCRIBE_NOTIFY_ACTION action, PV
 }
 
 void FANCONTROL::HandleModernStandbyEvent(EVT_HANDLE hEvent) {
+	if (g_clientMode) return;
 	DWORD bufferSize = 0;
 	DWORD bufferUsed = 0;
 	DWORD propertyCount = 0;
@@ -470,7 +475,8 @@ void FANCONTROL::HandleModernStandbyEvent(EVT_HANDLE hEvent) {
 		if (xml.find(L"<EventID>506</EventID>") != std::wstring::npos) {
 			this->isModernS0State = true;
 			this->Trace("Detected Modern S0 Entry");
-			this->savedMode = this->CurrentMode;
+			if (this->savedMode == -1)
+				this->savedMode = this->CurrentModeFromDialog();
 
 			if (this->ModernS0Mode == 1) {
 				this->ModeToDialog(1);
@@ -485,14 +491,9 @@ void FANCONTROL::HandleModernStandbyEvent(EVT_HANDLE hEvent) {
 			}
 		}
 		else if (xml.find(L"<EventID>507</EventID>") != std::wstring::npos) {
-			this->isModernS0State = false;
-			this->Trace("Detected Modern S0 Exit, defer access to EC (10s)");
-			::Sleep(10000);
-
-			if (this->savedMode != -1 && this->savedMode != this->CurrentMode) {
-				this->ModeToDialog(this->savedMode);
-				this->Trace("Restored saved mode");
-			}
+			// Event Log callbacks run on a worker thread. Never sleep or touch
+			// UI/EC state here: schedule resume recovery on the dialog thread.
+			::PostMessage(this->hwndDialog, WM__RESUMERECOVERY, 0, 0);
 		}
 	}
 }
@@ -760,11 +761,16 @@ ULONG FANCONTROL::DlgProc(HWND hwnd, ULONG msg, WPARAM mp1, LPARAM mp2) {
 		if (g_clientMode)
 			this->SendCommand(-1);
 		else if (!this->hThread && !this->FinalSeen)
-			this->hThread = this->CreateThread(FANCONTROL_Thread, (ULONG)this);
+			this->hThread = this->CreateThread(FANCONTROL_Thread, this);
 		break;
 
 	case WM__NEWDATA:
 		return OnNewData(mp1);
+
+	case WM__RESUMERECOVERY:
+		this->isModernS0State = false;
+		this->BeginResumeRecovery();
+		return 0;
 
 	case WM__TASKBAR:
 		return OnTaskbarNotify(mp2);
@@ -1201,76 +1207,119 @@ ULONG FANCONTROL::OnCommand(WPARAM mp1) {
 //-------------------------------------------------------------------------
 //  WM_POWERBROADCAST handler
 //-------------------------------------------------------------------------
+void FANCONTROL::ResetSensorHistory() {
+	// Pre-sleep and post-wake values are not consecutive samples.
+	// Revalidate the guard instead of carrying a stale quarantine forever.
+	setzero(this->SensorPrev, sizeof(this->SensorPrev));
+	setzero(this->SensorJumpLo, sizeof(this->SensorJumpLo));
+	setzero(this->SensorJumpHi, sizeof(this->SensorJumpHi));
+	setzero(this->SensorFlaps, sizeof(this->SensorFlaps));
+	setzero(this->SensorErratic, sizeof(this->SensorErratic));
+}
+
+void FANCONTROL::ReopenEcBackend() {
+	// Call only from the engine UI thread after its EC worker has finished.
+	if (g_clientMode || !this->LockECAccess())
+		return;
+	this->Trace("Resume: reopening EC port backend");
+	PortAccess_Close();
+	if (!PortAccess_Open())
+		this->Trace("Resume: EC port backend reopen failed");
+	this->FreeECAccess();
+	this->ResetSensorHistory();
+	this->resumeValidSamples = 0;
+	this->resumeInvalidSamples = 0;
+	this->resumeNotBefore = ::GetTickCount() + 2500;
+}
+
+void FANCONTROL::BeginResumeRecovery() {
+	if (g_clientMode)
+		return;
+
+	// Restore the selection saved at lid close, not the temporary BIOS mode.
+	// During recovery, the selected mode is the requested mode; the EC is
+	// actually left in BIOS until the filtered samples are usable again.
+	if (this->savedMode >= 1 && this->savedMode <= 3) {
+		this->ModeToDialog(this->savedMode);
+		this->savedMode = -1; // consume once; later resume notifications must not override user choice
+	}
+	this->resumeRecovery = true;
+	this->resumeValidSamples = 0;
+	this->resumeInvalidSamples = 0;
+	this->resumeNotBefore = ::GetTickCount() + 2500;
+	this->ResetSensorHistory();
+	this->Trace("Resume: waiting for valid filtered temperatures (BIOS temporarily controls fan)");
+}
+
+//-------------------------------------------------------------------------
+//  WM_POWERBROADCAST handler - fix.1
+//-------------------------------------------------------------------------
 ULONG FANCONTROL::OnPowerBroadcast(WPARAM mp1, LPARAM mp2) {
+	if (g_clientMode) {
+		// Only the engine controls the EC; refresh the client's local display
+		// filter on resume without sending a mode change to the engine.
+		if (mp1 == PBT_APMRESUMEAUTOMATIC || mp1 == PBT_APMRESUMECRITICAL || mp1 == PBT_APMRESUMESUSPEND)
+			this->ResetSensorHistory();
+		else if (mp1 == PBT_POWERSETTINGCHANGE && mp2) {
+			POWERBROADCAST_SETTING* pbs = (POWERBROADCAST_SETTING*)mp2;
+			if (pbs->PowerSetting == GUID_LIDSWITCH_STATE_CHANGE && pbs->DataLength >= 1 && pbs->Data[0])
+				this->ResetSensorHistory();
+		}
+		return 0;
+	}
 	if (mp1 == PBT_APMSUSPEND) {
 		this->isPowerSuspendState = true;
-		this->savedMode = this->CurrentMode;
+		// The lid-close event might have already moved Smart to BIOS. Never
+		// overwrite the original Smart selection with that temporary mode.
+		if (this->savedMode == -1)
+			this->savedMode = this->CurrentModeFromDialog();
 		this->Trace("System suspend detected");
-
 		if (this->PowerSuspendMode == 4) {
 			this->ModeToDialog(3);
-			if (this->SetFan("Switched fans off and to manual mode", 0x00)) ::Sleep(1000);
+			this->SetFan("Suspend: fans off", 0x00);
 		}
 	}
-	else if (mp1 == PBT_APMRESUMEAUTOMATIC) {
+	else if (mp1 == PBT_APMRESUMEAUTOMATIC || mp1 == PBT_APMRESUMECRITICAL || mp1 == PBT_APMRESUMESUSPEND) {
 		this->isPowerSuspendState = false;
+		this->isModernS0State = false;
 		this->Trace("System resume detected");
-
-		if (this->PowerSuspendMode == 4) {
-			if (this->savedMode != -1 && this->savedMode != this->CurrentMode) {
-				::Sleep(5000);
-				this->ModeToDialog(this->savedMode);
-				::Sleep(1000);
-				this->Trace("Restored saved mode");
-			}
-		}
+		this->BeginResumeRecovery();
 	}
-	else if (mp1 == PBT_POWERSETTINGCHANGE) {
+	else if (mp1 == PBT_POWERSETTINGCHANGE && mp2 != 0) {
 		POWERBROADCAST_SETTING* pbs = (POWERBROADCAST_SETTING*)mp2;
-		if (pbs->PowerSetting == GUID_LIDSWITCH_STATE_CHANGE) {
-			BYTE state = *(BYTE*)(&pbs->Data);
-
-			if (state == 0) {  // Lid closed
-				this->isLidClosed = true;
-				this->Trace("Lid close detected");
-				this->savedMode = this->CurrentMode;
-
-				if (this->PowerSuspendMode == 1) {
-					this->ModeToDialog(1);
-					if (this->SetFan("Switched to BIOS mode", 0x80)) ::Sleep(1000);
-				}
-				else if (this->PowerSuspendMode == 2 || this->PowerSuspendMode >= 5) {
-					this->Trace("Continuing current mode");
-
-					// docked profile: run the other smart curve while the lid is closed
-					if (!g_clientMode && this->LidSmartLevel && this->CurrentMode == 2
-						&& this->SmartLevels2[0].temp2 != 0
-						&& this->IndSmartLevel != this->LidSmartLevel - 1) {
+		if (pbs->PowerSetting == GUID_LIDSWITCH_STATE_CHANGE && pbs->DataLength >= 1) {
+			const BYTE state = pbs->Data[0];
+			if (state == 0) {
+				if (!this->isLidClosed) {
+					this->isLidClosed = true;
+					this->Trace("Lid close detected");
+					if (this->savedMode == -1)
+						this->savedMode = this->CurrentModeFromDialog();
+					if (this->PowerSuspendMode == 1) {
+						this->ModeToDialog(1);
+						this->SetFan("Lid closed: BIOS", 0x80);
+					}
+					else if (this->PowerSuspendMode == 3) {
+						this->ModeToDialog(3);
+						this->SetFan("Lid closed: fans off", 0x00);
+					}
+					else if (this->PowerSuspendMode == 2 && !g_clientMode &&
+						this->LidSmartLevel && this->CurrentMode == 2 &&
+						this->SmartLevels2[0].temp2 != 0 &&
+						this->IndSmartLevel != this->LidSmartLevel - 1) {
 						this->savedSmartLevel = this->IndSmartLevel;
 						this->SwitchSmartLevel(this->LidSmartLevel - 1);
 					}
 				}
-				else if (this->PowerSuspendMode == 3) {
-					this->ModeToDialog(3);
-					if (this->SetFan("Switched fans off and to manual mode", 0x00)) ::Sleep(1000);
-				}
-				else if (this->PowerSuspendMode == 4) {
-					// Defer to PBT_APMSUSPEND/PBT_APMRESUMEAUTOMATIC handling
-				}
 			}
-			else { // Lid opened
+			else {
 				this->isLidClosed = false;
+				// The engine is running: lid open also covers missed resume notifications.
+				this->isPowerSuspendState = false;
+				this->isModernS0State = false;
 				this->Trace("Lid open detected");
-
-				if (this->PowerSuspendMode != 4) {
-					if (this->savedMode != -1 && this->savedMode != this->CurrentMode) {
-						::Sleep(5000);
-						this->ModeToDialog(this->savedMode);
-						::Sleep(1000);
-						this->Trace("Restored saved mode");
-					}
-				}
-
+				if (this->PowerSuspendMode != 0)
+					this->BeginResumeRecovery();
 				if (!g_clientMode && this->savedSmartLevel != -1) {
 					this->SwitchSmartLevel(this->savedSmartLevel);
 					this->savedSmartLevel = -1;
@@ -1278,7 +1327,6 @@ ULONG FANCONTROL::OnPowerBroadcast(WPARAM mp1, LPARAM mp2) {
 			}
 		}
 	}
-
 	return 0;
 }
 
@@ -1325,18 +1373,30 @@ ULONG FANCONTROL::OnNewData(WPARAM mp1) {
 		char buf[1024];
 		sprintf_s(buf, sizeof(buf), "Warning: can't read Status, read error count = %d", this->ReadErrorCount);
 		this->Trace(buf);
-		sprintf_s(buf, sizeof(buf), "We will close to BIOS-Mode after %d consecutive read errors", this->MaxReadErrors);
+		sprintf_s(buf, sizeof(buf), "Persistent read error limit: %d; BIOS controls fan while retrying", this->MaxReadErrors);
 		this->Trace(buf);
 		this->ReadErrorCount++;
+		// A transport failure interrupts the consecutive valid wake samples.
+		this->resumeValidSamples = 0;
+		if (!g_clientMode) {
+			if (this->CurrentModeFromDialog() == 2 && this->ReadErrorCount >= 2) {
+				if (!this->resumeRecovery)
+					this->BeginResumeRecovery();
+				if (this->ReadErrorCount == 2 || this->ReadErrorCount % 3 == 0)
+					this->SetFan("EC read error: temporary BIOS", 0x80);
+			}
+			if (this->ReadErrorCount >= 3 && this->ReadErrorCount % 3 == 0)
+				this->ReopenEcBackend();
 
-		// after so many consecutive read errors, try to switch back to bios mode
-		if (this->ReadErrorCount > this->MaxReadErrors) {
-			this->ModeToDialog(1);
-			ok = this->SetFan("Max. Errors", 0x80);
-			if (ok) {
-				this->Trace("Set to BIOS Mode, to many consecutive read errors");
-				::Sleep(2000);
-				::SendMessage(this->hwndDialog, WM_ENDSESSION, 0, 0);
+			// Keep the configured read error limit. Never resume software fan
+			// control with invalid data; continue polling for recovery.
+			if (this->ReadErrorCount > this->MaxReadErrors) {
+				if (this->CurrentModeFromDialog() != 2)
+					this->ModeToDialog(1);
+				if (this->ReadErrorCount == this->MaxReadErrors + 1) {
+					this->Trace("Resume: persistent EC read error - retrying in BIOS");
+					this->SetFan("Persistent EC error: BIOS", 0x80);
+				}
 			}
 		}
 	}
