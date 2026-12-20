@@ -44,7 +44,7 @@ jobs:
           Copy-Item fancontrol\pawnio\LpcACPIEC.bin artifact\LpcACPIEC.bin
           Copy-Item fancontrol\pawnio\COPYING artifact\PawnIO-LICENSE.txt
           Copy-Item TPFanControl_X395_optional.ini artifact\TPFanControl.ini
-          Copy-Item VERSION.txt, LICENSE, README_UNILAUNCHER_PL.md artifact
+          Copy-Item VERSION.txt, LICENSE, README_UNILAUNCHER_PL.md, unilauncher.ini artifact
           [IO.File]::WriteAllText((Join-Path $PWD 'artifact\SOURCE_COMMIT.txt'), $env:GITHUB_SHA, [Text.Encoding]::ASCII)
           if ((Get-ChildItem artifact -Filter *.exe).Count -ne 1) { throw 'Expected exactly one EXE' }
           $hash = (Get-FileHash artifact\TPFanControl.exe -Algorithm SHA256).Hash.ToLowerInvariant()

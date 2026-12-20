@@ -175,10 +175,16 @@ int APIENTRY WinMain(HINSTANCE instance, HINSTANCE, LPSTR aArgs, int) {
       return ec;
   }
 
-  if (WAIT_OBJECT_0 != WaitForSingleObject(hLock,0)) {
-      DWORD ec = GetLastError();
-      ShowError(ec, "program or service already running");
-
+  const DWORD lockWait = WaitForSingleObject(hLock, 0);
+  if (lockWait == WAIT_TIMEOUT) {
+      // Another instance owns this session. Autostart must not open an error dialog.
+      CloseHandle(hLock);
+      return 0;
+  }
+  if (lockWait != WAIT_OBJECT_0 && lockWait != WAIT_ABANDONED) {
+      const DWORD ec = GetLastError();
+      CloseHandle(hLock);
+      ShowError(ec, "Could not acquire program instance lock");
       return ec;
   }
 
