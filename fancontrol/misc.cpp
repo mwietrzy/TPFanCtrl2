@@ -18,6 +18,7 @@
 #include "_prec.h"
 #include "tools.h"
 #include "fancontrol.h"
+#include "temperature_text.h"
 #include "sharedstate.h"
 
 
@@ -637,7 +638,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 	if (Fahrenheit) {
 		strcpy_s(buf, sizeof(buf), "  ");
 		for (i = 0; this->SmartLevels[i].temp != -1; i++) {
-			sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d° F->", i > 0 ? ", " : "", this->SmartLevels[i].temp);
+			sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d%sF->", i > 0 ? ", " : "", this->SmartLevels[i].temp, TemperatureDegree());
 			if (this->SmartLevels[i].fan != 0x80)
 				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d", this->SmartLevels[i].fan);
 			else
@@ -647,7 +648,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 	else {
 		strcpy_s(buf, sizeof(buf), "  Levels= ");
 		for (i = 0; this->SmartLevels[i].temp != -1; i++) {
-			sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d° C -> ", i > 0 ? ",  " : "", this->SmartLevels[i].temp);
+			sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d%sC -> ", i > 0 ? ",  " : "", this->SmartLevels[i].temp, TemperatureDegree());
 			if (this->SmartLevels[i].fan != 0x80)
 				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d", this->SmartLevels[i].fan);
 			else
@@ -663,7 +664,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 		if (Fahrenheit) {
 			strcpy_s(buf, sizeof(buf), "  ");
 			for (i = 0; this->SmartLevels2[i].temp2 != -1; i++) {
-				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d° F->", i > 0 ? ", " : "", this->SmartLevels2[i].temp2);
+				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d%sF->", i > 0 ? ", " : "", this->SmartLevels2[i].temp2, TemperatureDegree());
 				if (this->SmartLevels2[i].fan2 != 0x80)
 					sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d", this->SmartLevels2[i].fan2);
 				else
@@ -673,7 +674,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 		else {
 			strcpy_s(buf, sizeof(buf), "  Levels2= ");
 			for (i = 0; this->SmartLevels2[i].temp2 != -1; i++) {
-				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d° C -> ", i > 0 ? ",  " : "", this->SmartLevels2[i].temp2);
+				sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d%sC -> ", i > 0 ? ",  " : "", this->SmartLevels2[i].temp2, TemperatureDegree());
 				if (this->SmartLevels2[i].fan2 != 0x80)
 					sprintf_s(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d", this->SmartLevels2[i].fan2);
 				else
@@ -684,20 +685,20 @@ FANCONTROL::ReadConfig(const char* configfile)
 	}
 
 	if (Fahrenheit) {
-		sprintf_s(buf, sizeof(buf), "  SensorOffset1-12= %d %d %d %d %d %d %d %d %d %d %d %d ° F",
+		sprintf_s(buf, sizeof(buf), "  SensorOffset1-12= %d %d %d %d %d %d %d %d %d %d %d %d %sF",
 			this->SensorOffset[0].offs, this->SensorOffset[1].offs, this->SensorOffset[2].offs,
 			this->SensorOffset[3].offs, this->SensorOffset[4].offs, this->SensorOffset[5].offs,
 			this->SensorOffset[6].offs, this->SensorOffset[7].offs, this->SensorOffset[8].offs,
-			this->SensorOffset[9].offs, this->SensorOffset[10].offs, this->SensorOffset[11].offs);
+			this->SensorOffset[9].offs, this->SensorOffset[10].offs, this->SensorOffset[11].offs, TemperatureDegree());
 
 		for (i = 0; i < 16; i++) { SensorOffset[i].offs = SensorOffset[i].offs * 5 / 9; }
 	}
 	else {
-		sprintf_s(buf, sizeof(buf), "  SensorOffset1-12= %d %d %d %d %d %d %d %d %d %d %d %d ° C",
+		sprintf_s(buf, sizeof(buf), "  SensorOffset1-12= %d %d %d %d %d %d %d %d %d %d %d %d %sC",
 			this->SensorOffset[0].offs, this->SensorOffset[1].offs, this->SensorOffset[2].offs,
 			this->SensorOffset[3].offs, this->SensorOffset[4].offs, this->SensorOffset[5].offs,
 			this->SensorOffset[6].offs, this->SensorOffset[7].offs, this->SensorOffset[8].offs,
-			this->SensorOffset[9].offs, this->SensorOffset[10].offs, this->SensorOffset[11].offs);
+			this->SensorOffset[9].offs, this->SensorOffset[10].offs, this->SensorOffset[11].offs, TemperatureDegree());
 	}
 	this->Trace(buf);
 

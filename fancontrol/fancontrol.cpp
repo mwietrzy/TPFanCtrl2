@@ -16,6 +16,7 @@
 // --------------------------------------------------------------
 #include "_prec.h"
 #include "fancontrol.h"
+#include "temperature_text.h"
 #include "taskbartexticon.h"
 #include "sharedstate.h"
 #include "portaccess.h"
@@ -1748,9 +1749,9 @@ FANCONTROL::UpdateTempDisplay(void)
 			if (temp < 128 && temp != 0)
 			{
 				if (Fahrenheit)
-					sprintf_s(buf, sizeof(buf), "%d F", temp * 9 / 5 + 32);
+					sprintf_s(buf, sizeof(buf), "%d%sF", temp * 9 / 5 + 32, TemperatureDegree());
 				else
-					sprintf_s(buf, sizeof(buf), "%d C", temp);
+					sprintf_s(buf, sizeof(buf), "%d%sC", temp, TemperatureDegree());
 			}
 			else
 			{
@@ -1856,12 +1857,12 @@ void FANCONTROL::ProcessTextIcons(void) {
 			if (dishow && !this->NoBallons) {
 				if (Fahrenheit) {
 					ppTbTextIcon[0]->DiShowballon(
-						_T("shows max. temperature in ° F and sensor name, left click on icon shows or hides control window, right click shows menue"),
+						_T("shows max. temperature in degrees F and sensor name, left click on icon shows or hides control window, right click shows menue"),
 						_T("TPFanControl new text icon"), NIIF_INFO, 11);
 				}
 				else {
 					ppTbTextIcon[0]->DiShowballon(
-						_T("shows max. temperature in ° C and sensor name, left click on icon shows or hides control window, right click shows menue"),
+						_T("shows max. temperature in degrees C and sensor name, left click on icon shows or hides control window, right click shows menue"),
 						_T("TPFanControl new text icon"), NIIF_INFO, 11);
 				}
 

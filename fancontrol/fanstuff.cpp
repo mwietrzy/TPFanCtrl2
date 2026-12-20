@@ -17,6 +17,7 @@
 
 #include "_prec.h"
 #include "fancontrol.h"
+#include "temperature_text.h"
 #include "tools.h"
 #include "portaccess.h"
 #include "sharedstate.h"
@@ -132,9 +133,9 @@ bool FANCONTROL::HandleData(void) {
 
 	// title string (for minimized window)
 	if (Fahrenheit)
-		sprintf_s(title2, sizeof(title2), "%d° F", this->MaxTemp * 9 / 5 + 32);
+		sprintf_s(title2, sizeof(title2), "%d%sF", this->MaxTemp * 9 / 5 + 32, TemperatureDegree());
 	else
-		sprintf_s(title2, sizeof(title2), "%d° C", this->MaxTemp);
+		sprintf_s(title2, sizeof(title2), "%d%sC", this->MaxTemp, TemperatureDegree());
 
 	// display fan state
 	int fanctrl = this->State.FanCtrl;
@@ -189,9 +190,9 @@ bool FANCONTROL::HandleData(void) {
 
 	// display temperature list
 	if (Fahrenheit)
-		sprintf_s(obuf2, sizeof(obuf2), "%d° F", this->MaxTemp * 9 / 5 + 32);
+		sprintf_s(obuf2, sizeof(obuf2), "%d%sF", this->MaxTemp * 9 / 5 + 32, TemperatureDegree());
 	else
-		sprintf_s(obuf2, sizeof(obuf2), "%d° C", this->MaxTemp);
+		sprintf_s(obuf2, sizeof(obuf2), "%d%sC", this->MaxTemp, TemperatureDegree());
 
 	::SetDlgItemText(this->hwndDialog, 8103, obuf2);
 
@@ -202,9 +203,9 @@ bool FANCONTROL::HandleData(void) {
 
 		if (temp != 0 && temp < 128) {
 			if (Fahrenheit)
-				sprintf_s(obuf2, sizeof(obuf2), "%d° F", temp * 9 / 5 + 32);
+				sprintf_s(obuf2, sizeof(obuf2), "%d%sF", temp * 9 / 5 + 32, TemperatureDegree());
 			else
-				sprintf_s(obuf2, sizeof(obuf2), "%d° C", temp);
+				sprintf_s(obuf2, sizeof(obuf2), "%d%sC", temp, TemperatureDegree());
 
 			if (SlimDialog && StayOnTop)
 				sprintf_s(templist2 + strlen(templist2), sizeof(templist2) - strlen(templist2), "%d %s %s", i + 1, this->State.SensorName[i], obuf2);
@@ -266,9 +267,9 @@ bool FANCONTROL::HandleData(void) {
 	templist[strlen(templist) - 1] = '\0';
 
 	if (Fahrenheit)
-		sprintf_s(CurrentStatus, sizeof(CurrentStatus), "Fan: 0x%02x / Switch: %d° F (%s)", State.FanCtrl, MaxTemp * 9 / 5 + 32, templist);
+		sprintf_s(CurrentStatus, sizeof(CurrentStatus), "Fan: 0x%02x / Switch: %d%sF (%s)", State.FanCtrl, MaxTemp * 9 / 5 + 32, TemperatureDegree(), templist);
 	else
-		sprintf_s(CurrentStatus, sizeof(CurrentStatus), "Fan: 0x%02x / Switch: %d° C (%s)", State.FanCtrl, MaxTemp, templist);
+		sprintf_s(CurrentStatus, sizeof(CurrentStatus), "Fan: 0x%02x / Switch: %d%sC (%s)", State.FanCtrl, MaxTemp, TemperatureDegree(), templist);
 
 	// display fan speed
 

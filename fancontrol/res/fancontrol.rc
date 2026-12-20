@@ -49,7 +49,7 @@ BEGIN
     LTEXT           "Last",IDC_STATIC,324,116,15,8
     EDITTEXT        8113,340,115,219,13,ES_AUTOHSCROLL | ES_READONLY
     GROUPBOX        "Log (see TPFanControl.log)",9201,260,7,303,95
-    EDITTEXT        9200,269,18,287,78,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
+    EDITTEXT        9200,269,18,287,78,ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN | WS_VSCROLL
     CONTROL         "all",7001,"Button",BS_AUTORADIOBUTTON | BS_RIGHT,20,103,20,10
     CONTROL         "active",7002,"Button",BS_AUTORADIOBUTTON | BS_RIGHT,45,103,31,10
 END
@@ -106,7 +106,7 @@ BEGIN
     LTEXT           "Last",IDC_STATIC,324,117,15,8
     EDITTEXT        8113,340,115,238,13,ES_AUTOHSCROLL | ES_READONLY
     GROUPBOX        "Log (see TPFanControl.log)",9201,256,7,326,95
-    EDITTEXT        9200,266,18,309,78,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
+    EDITTEXT        9200,266,18,309,78,ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN | WS_VSCROLL
     CONTROL         "all",7001,"Button",BS_AUTORADIOBUTTON | BS_RIGHT,21,121,20,10
     CONTROL         "active",7002,"Button",BS_AUTORADIOBUTTON | BS_RIGHT,46,121,31,10
 END
@@ -190,8 +190,8 @@ END
 //
 
 1 VERSIONINFO
- FILEVERSION 2,5,1,8
- PRODUCTVERSION 2,5,1,8
+ FILEVERSION 2,5,1,9
+ PRODUCTVERSION 2,5,1,9
  FILEFLAGSMASK 0x8L
 #ifdef _DEBUG
  FILEFLAGS 0x9L
@@ -208,13 +208,13 @@ BEGIN
         BEGIN
             VALUE "Comments", "Usage on own risk!"
             VALUE "FileDescription", "Fan Control Software"
-            VALUE "FileVersion", "2, 5, 1, 8"
+            VALUE "FileVersion", "2, 5, 1, 9"
             VALUE "InternalName", "TPFanControl 2"
             VALUE "LegalTrademarks", "TPFanControl"
             VALUE "OriginalFilename", "TPFanControl.exe"
             VALUE "PrivateBuild", "Fan Control Software"
             VALUE "ProductName", "TPFanControl"
-            VALUE "ProductVersion", "2, 5, 1, 8"
+            VALUE "ProductVersion", "2, 5, 1, 9"
             VALUE "SpecialBuild", "easy easy setup"
         END
     END

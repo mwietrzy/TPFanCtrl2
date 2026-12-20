@@ -25,8 +25,8 @@
 #include "winstuff.h"
 #include "TaskbarTextIcon.h"
 
-constexpr const char* FANCONTROLVERSIONS = "2.5.1-fix.8 Single Fan";
-constexpr const char* FANCONTROLVERSIOND = "2.5.1-fix.8 Dual Fan";
+constexpr const char* FANCONTROLVERSIONS = "2.5.1-fix.9 Single Fan";
+constexpr const char* FANCONTROLVERSIOND = "2.5.1-fix.9 Dual Fan";
 
 //Pipe name format - \\.\pipe\pipename
 #define g_szPipeName "\\\\.\\Pipe\\TPFanControl01"  //Name given to the pipe
