@@ -30,6 +30,13 @@ jobs:
           msbuild fancontrol\fancontrol.vcxproj /m /t:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path fancontrol\Release\TPFanControl.exe)) { throw "EXE not generated" }
+      - name: Test Unicode ListView temperature display
+        shell: pwsh
+        run: |
+          msbuild tests\temperature_list_test.vcxproj /m /t:Rebuild /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & tests\temperature_test_out\temperature_list_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package UniLauncher artifact
         shell: pwsh
         run: |

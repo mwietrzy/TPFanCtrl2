@@ -16,7 +16,7 @@
 // --------------------------------------------------------------
 #include "_prec.h"
 #include "fancontrol.h"
-#include "temperature_text.h"
+#include "temperature_list.h"
 #include "taskbartexticon.h"
 #include "sharedstate.h"
 #include "portaccess.h"
@@ -679,9 +679,14 @@ ULONG FANCONTROL::DlgProc(HWND hwnd, ULONG msg, WPARAM mp1, LPARAM mp2) {
 					lplvcd->clrTextBk = CLR_DEFAULT;
 					if (lplvcd->iSubItem == 2)
 					{
-						char tempStr[16];
-						ListView_GetItemText(pnmh->hwndFrom, (int)lplvcd->nmcd.dwItemSpec, 2, tempStr, sizeof(tempStr));
-						int temp = atoi(tempStr);
+						wchar_t tempStr[16] = {};
+						LVITEMW temperatureItem = {};
+						temperatureItem.iSubItem = 2;
+						temperatureItem.pszText = tempStr;
+						temperatureItem.cchTextMax = _countof(tempStr);
+						::SendMessageW(pnmh->hwndFrom, LVM_GETITEMTEXTW,
+							(WPARAM)lplvcd->nmcd.dwItemSpec, (LPARAM)&temperatureItem);
+						int temp = _wtoi(tempStr);
 						lplvcd->clrText = GetTempColor(temp, this->IconLevels);
 					}
 					else
@@ -1746,18 +1751,7 @@ FANCONTROL::UpdateTempDisplay(void)
 
 			ListView_SetItemText(hLV, idx, 1, (LPSTR)this->State.SensorName[i]);
 
-			if (temp < 128 && temp != 0)
-			{
-				if (Fahrenheit)
-					sprintf_s(buf, sizeof(buf), "%d%sF", temp * 9 / 5 + 32, TemperatureDegree());
-				else
-					sprintf_s(buf, sizeof(buf), "%d%sC", temp, TemperatureDegree());
-			}
-			else
-			{
-				strcpy_s(buf, sizeof(buf), "n/a");
-			}
-			ListView_SetItemText(hLV, idx, 2, buf);
+			SetTemperatureListText(hLV, idx, temp, Fahrenheit != 0, temp < 128 && temp != 0);
 			sprintf_s(buf, sizeof(buf), "0x%02x", this->State.SensorAddr[i]);
 			ListView_SetItemText(hLV, idx, 3, buf);
 		}
